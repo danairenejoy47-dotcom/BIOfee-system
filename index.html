@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G12 Descartes | Payment Monitoring System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        @media print { .no-print { display: none; } .print-only { display: block !important; } }
+        .print-only { display: none; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-slate-50 p-2 md:p-6 text-slate-900">
+
+    <div class="no-print max-w-2xl mx-auto mb-6">
+        <div class="bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 rounded-[2rem] p-8 text-white shadow-2xl relative overflow-hidden">
+            <div class="relative z-10 text-center">
+                <h1 class="text-2xl font-black tracking-tighter uppercase text-indigo-100 mb-6">G12 Descartes Fund</h1>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white/5 p-4 rounded-2xl border border-white/10 backdrop-blur-sm">
+                        <p class="text-[9px] font-bold opacity-50 uppercase mb-1 tracking-widest text-indigo-200 text-center">Total Collection</p>
+                        <p class="text-3xl font-black">₱<span id="grand-total">0.00</span></p>
+                    </div>
+                    <div class="bg-white/5 p-4 rounded-2xl border border-white/10 backdrop-blur-sm">
+                        <p class="text-[9px] font-bold opacity-50 uppercase mb-1 tracking-widest text-indigo-200 text-center">Fully Paid</p>
+                        <p class="text-3xl font-black"><span id="paid-count">0</span><span class="text-sm opacity-30"> / 39</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="no-print max-w-2xl mx-auto space-y-6">
+        <div class="bg-white p-8 rounded-[2rem] shadow-sm border border-slate-200">
+            <h3 class="text-[10px] font-black text-slate-400 uppercase mb-8 tracking-[0.2em] text-center font-bold">New Payment Transaction</h3>
+            <div class="space-y-6">
+                <div>
+                    <label class="text-[10px] font-bold text-indigo-600 uppercase ml-1">Search Student (Name or ID)</label>
+                    <select id="student-select" class="w-full mt-2 p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-sm text-slate-700">
+                        <option value="">-- Select Student --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-indigo-600 uppercase ml-1">Amount Given (₱)</label>
+                    <input type="number" id="amount-input" value="50" class="w-full mt-2 p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none font-black text-xl text-slate-700 text-center">
+                </div>
+                <button onclick="processPayment()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-5 rounded-2xl shadow-xl shadow-indigo-100 transition-all active:scale-95 uppercase tracking-widest text-xs">
+                    Process & Print Receipt
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-200">
+            <h3 class="text-[10px] font-black text-slate-400 uppercase mb-4 tracking-[0.2em] text-center font-bold">Transaction Monitoring Log</h3>
+            <div id="activity-log" class="text-[11px] space-y-3 max-h-60 overflow-y-auto custom-scroll pr-2">
+                <p class="italic text-slate-400 text-center py-4">Waiting for transaction...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="receipt-area" class="print-only p-12 border-2 border-black w-[400px] mx-auto font-mono text-sm leading-relaxed">
+        <div class="text-center border-b-2 border-black pb-6 mb-6">
+            <h2 class="font-black text-2xl uppercase italic">Official Receipt</h2>
+            <p class="text-xs mt-1 font-bold">G12 DESCARTES CLASS FUND</p>
+            <p id="r-date" class="text-[10px] mt-2 opacity-70"></p>
+        </div>
+        <div class="space-y-4">
+            <div class="flex justify-between">
+                <span>ID NUMBER:</span>
+                <span id="r-id" class="font-bold"></span>
+            </div>
+            <div class="flex justify-between">
+                <span>NAME:</span>
+                <span id="r-name" class="font-black text-right underline"></span>
+            </div>
+            <div class="border-t border-dashed border-black pt-4">
+                <div class="flex justify-between">
+                    <span>CASH GIVEN:</span>
+                    <span class="font-bold">₱<span id="r-cash">0.00</span></span>
+                </div>
+                <div class="flex justify-between mt-2 font-bold">
+                    <span>TOTAL RECORDED:</span>
+                    <span>₱<span id="r-total">0.00</span></span>
+                </div>
+            </div>
+            <div class="bg-black text-white p-3 flex justify-between items-center rounded mt-4">
+                <span class="font-bold">REMAINING BAL:</span>
+                <span class="text-lg font-black italic">₱<span id="r-bal">0.00</span></span>
+            </div>
+        </div>
+        <div class="mt-12 text-center text-[9px] uppercase tracking-widest border-t border-black pt-6 opacity-70">
+            <p>Transparency First • Descartes 2026</p>
+        </div>
+    </div>
+
+    <script>
+        const GOAL = 50.00;
+        
+        // --- STUDENT DATABASE WITH ID NUMBERS ---
+        const students = [
+            { id: "123456701", name: "BARELA, CHARLES" },
+            { id: "123456702", name: "DE CASTRO, KAIZLER SEIUN" },
+            { id: "123456703", name: "DEMOCRITO, MORONI JAMES" },
+            { id: "123456704", name: "GABITANAN, CHESTER VAUHN" },
+            { id: "123456705", name: "GRINO, ALDINVER" },
+            { id: "123456706", name: "NAMAYAN, CEDIE" },
+            { id: "123456707", name: "PAGUNTALAN, ANDREW JOHN" },
+            { id: "123456708", name: "RICO, EL JOHN" },
+            { id: "123456709", name: "SERIA, JAN MELVIN" },
+            { id: "123456710", name: "SOTELA, FEDERICO" },
+            { id: "123456711", name: "SUMIDO, BENEDICT" },
+            { id: "123456712", name: "SUMIDO, LLOYD" },
+            { id: "123456713", name: "TAMONAN, MICHAEL GENE" },
+            { id: "123456714", name: "TIRADOR, GIAN CYRON" },
+            { id: "123456715", name: "TOLEDO, ZYCKEE" },
+            { id: "123456716", name: "SOBREMISANA, DANZEL" },
+            { id: "123456717", name: "AMBATA, ALLYSHA MAE" },
+            { id: "123456718", name: "BANZUELO, FRANKY SKY" },
+            { id: "123456719", name: "BARBECHO, LHEAN GRACE" },
+            { id: "123456720", name: "BERGONIA, DAWN NICOLE" },
+            { id: "123456721", name: "CASQUITE, RYLAI SHANIA" },
+            { id: "123456722", name: "CATEDRILLA, CRYSTAL JOY" },
+            { id: "123456723", name: "CLEOFAS, ZYRAH LHOUISE" },
+            { id: "123456724", name: "DEFENSOR, CASSANDRA YVONNE" },
+            { id: "123456725", name: "DELA PENA, PRINCES LYZA" },
+            { id: "123456726", name: "DELOJO, CHRISTINE JOY" },
+            { id: "123456727", name: "ERBITE, JEMAILAH" },
+            { id: "123456728", name: "GUSTILO, GLECY ANN" },
+            { id: "123456729", name: "HORMILLOSA, LESLIE" },
+            { id: "123456730", name: "JOLIPAS, EJIEN" },
+            { id: "123456731", name: "MAQUILLA, AZEKHEIYA" },
+            { id: "123456732", name: "MARANON, GLOWYN MARGARETTE" },
+            { id: "123456733", name: "PANTOJA, ELMIRA KRISTINE" },
+            { id: "123456734", name: "SILVERIO, SHECEL ANN" },
+            { id: "123456735", name: "SIMPAS, QUENNIE" },
+            { id: "123456736", name: "SUMATRA, SHAINA" },
+            { id: "123456737", name: "TIONGSON, PRINCESS LENNIL" },
+            { id: "123456738", name: "VALENCIA, JUNEIAH MARIE" },
+            { id: "123456739", name: "VILLUGA, MONICA SAPPHIRE" }
+        ];
+
+        let ledger = {};
+        students.forEach(s => ledger[s.id] = { name: s.name, paid: 0, bal: GOAL });
+
+        function init() {
+            const select = document.getElementById('student-select');
+            students.forEach(s => {
+                let opt = document.createElement('option');
+                opt.value = s.id;
+                opt.innerText = `${s.id} - ${s.name}`;
+                select.appendChild(opt);
+            });
+        }
+
+        function processPayment() {
+            const id = document.getElementById('student-select').value;
+            const cash = parseFloat(document.getElementById('amount-input').value);
+
+            if (!id || isNaN(cash) || cash < 0) {
+                alert("Please select a student and valid amount.");
+                return;
+            }
+
+            const student = ledger[id];
+            student.paid += cash;
+            student.bal = Math.max(0, GOAL - student.paid);
+
+            // Dashboard
+            let totalCol = Object.values(ledger).reduce((a, b) => a + b.paid, 0);
+            let fullCount = Object.values(ledger).filter(s => s.paid >= GOAL).length;
+            document.getElementById('grand-total').innerText = totalCol.toFixed(2);
+            document.getElementById('paid-count').innerText = fullCount;
+
+            // Log
+            const log = document.getElementById('activity-log');
+            if(log.innerText.includes("Waiting")) log.innerHTML = "";
+            const entry = document.createElement('div');
+            entry.className = "flex flex-col border-l-4 border-indigo-500 bg-indigo-50 p-4 rounded-r-2xl mb-2 shadow-sm";
+            entry.innerHTML = `
+                <div class="flex justify-between items-start mb-1">
+                    <div>
+                        <span class="text-[9px] font-black opacity-50 block uppercase tracking-tighter">ID: ${id}</span>
+                        <span class="font-black text-slate-800">${student.name}</span>
+                    </div>
+                    <span class="font-black text-indigo-700 bg-white px-3 py-1 rounded-lg border border-indigo-100 italic">₱${cash.toFixed(2)}</span>
+                </div>
+                <div class="flex justify-between mt-2 text-[10px] font-bold uppercase tracking-tighter border-t border-indigo-100 pt-2">
+                    <span class="opacity-60 text-slate-500">Total Paid: ₱${student.paid.toFixed(2)}</span>
+                    <span class="${student.bal === 0 ? 'text-green-600' : 'text-rose-500'}">Rem. Bal: ₱${student.bal.toFixed(2)}</span>
+                </div>
+            `;
+            log.prepend(entry);
+
+            // Print Receipt
+            document.getElementById('r-id').innerText = id;
+            document.getElementById('r-name').innerText = student.name;
+            document.getElementById('r-cash').innerText = cash.toFixed(2);
+            document.getElementById('r-total').innerText = student.paid.toFixed(2);
+            document.getElementById('r-bal').innerText = student.bal.toFixed(2);
+            document.getElementById('r-date').innerText = new Date().toLocaleString();
+
+            window.print();
+        }
+
+        init();
+    </script>
+</body>
+</html>
